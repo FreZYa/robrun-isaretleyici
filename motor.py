@@ -4,6 +4,7 @@ import cv2
 import numpy as np
 from PySide6.QtCore import QObject, Signal
 import sistem
+from dil import ce
 from site_eslestirme import ele
 from veri import karar_ver
 
@@ -140,7 +141,7 @@ class Motor(QObject):
         with open(os.path.join(k, "tani.txt"), "w", encoding="utf-8") as f:
             f.write(f"goruntu {img.shape} ortalama {img.mean():.1f}\nalan {alan}\npencere {sistem.on_pencere()}\n"
                     f"simge {len(self.hazir.ham)}\nkayitli {self.durum_al()['oranlar']}\n" + "\n".join(en))
-        self.sorun.emit("Eşya tanınmadı. Program klasöründeki \"tani\" klasörünü gönderirsen nedenine bakarım.")
+        self.sorun.emit(ce("Eşya tanınmadı. Son görüntü program klasöründeki \"tani\" klasörüne kaydedildi."))
 
     def _hal(self, h):
         if h != self.son_hal:
@@ -208,7 +209,7 @@ class Motor(QObject):
             oyun = img[ay:ay + ah, ax:ax + aw]
             if oyun.std() < 3:
                 if not oto:
-                    self.sorun.emit("Oyunun görüntüsü alınamıyor (siyah ekran). Çerçevesiz modu dene.")
+                    self.sorun.emit(ce("Oyunun görüntüsü alınamıyor (siyah ekran). Çerçevesiz modu dene."))
                 return False
             o, yeni = self._oran_al(oyun, oto, d["oranlar"])
             if yeni:   # olcu ararken goruntu eskidi

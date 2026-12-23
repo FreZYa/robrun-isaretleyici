@@ -5,7 +5,8 @@ so you can see at a glance what to keep and what is extra.
 
 This is a fan project. It is not affiliated with Kefir, Steam or robrun.info.
 
-> The program's interface is currently in Turkish. The labels you will see are explained below.
+The interface is available in English and Turkish. It follows your Windows language on first launch. You can change it
+under **Settings > Language** (**Ayarlar > Dil / Language** in Turkish).
 
 ## Ban risk
 
@@ -32,8 +33,8 @@ calibrates the icon size for your screen once.
 | Box | Meaning |
 |---|---|
 | Colored, with set code | Keep it (B blue, A green, S purple, U orange) |
-| Gray, DEPODA ("in storage") | Your storage count already covers the amount needed |
-| Gray, FAZLA ("extra") | More than your active sets need |
+| Gray, STORED | Your storage count already covers the amount needed |
+| Gray, EXTRA | More than your active sets need |
 | No box | Not a collection item, or not recognized. Check the list before selling |
 
 - **F8** scans manually.

@@ -4,13 +4,15 @@ Oyunun dosyalarina, bellegine, agina dokunmaz; oyuna tus/fare gondermez."""
 import json, os, sys, threading, time, traceback, urllib.request
 import cv2
 import numpy as np
-from PySide6.QtCore import QLockFile, QObject, QPoint, QRect, QRectF, Qt, QTimer, Signal
+from PySide6.QtCore import QLocale, QLockFile, QObject, QPoint, QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QCheckBox, QDoubleSpinBox,
                                QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSizePolicy,
                                QStackedWidget, QVBoxLayout, QWidget, QComboBox)
+import dil
 import sistem
+from dil import ce
 from eslestirme import Kutuphane, resim_oku
 from motor import Motor
 from simge_adlari import DOSYA, KAYNAK
@@ -20,7 +22,7 @@ from veri import CAPA, DIGER, ESYALAR, KADEME, OZEL, SETLER, ihtiyac
 KOK = os.path.dirname(os.path.abspath(__file__))
 DURUM, AYAR = os.path.join(KOK, "durum.json"), os.path.join(KOK, "ayarlar.json")
 VARSAYILAN = {"tara_tusu": "F8", "ogret_tusu": "F9", "esik": 0.86, "ekranda_kalma_sn": 8,
-              "otomatik": True, "oyun_basligi": "", "olculer": {}}
+              "otomatik": True, "oyun_basligi": "", "olculer": {}, "dil": ""}
 HAZIR = os.path.join(KOK, "hazir_simgeler")
 GRI = "#A29C90"
 VURGU = "#F2B84B"
@@ -127,7 +129,7 @@ class Salter(QAbstractButton):
         self.setChecked(acik)
         self.setFixedSize(52, 28)
         self.setCursor(Qt.PointingHandCursor)
-        self.setAccessibleName("Otomatik işaretleme")
+        self.setAccessibleName(ce("Otomatik işaretleme"))
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -170,7 +172,7 @@ class Kaplama(QWidget):
                 renk = KADEME[max((s[0] for s in b["setler"]), key="BASU".index)][1]
                 t = "+".join(b["setler"])
             else:
-                renk, t = GRI, "DEPODA" if b["karar"] == "depoda" else "FAZLA"
+                renk, t = GRI, ce("DEPODA") if b["karar"] == "depoda" else ce("FAZLA")
             er = QRect(r.left(), r.top(), fm.horizontalAdvance(t) + 8, fm.height() + 2)
             self.cizim.append((r, er, t, QColor(renk), kenar))
             ekle(er)
@@ -181,7 +183,7 @@ class Kaplama(QWidget):
         self.ozet = None
         if not v["oto"]:
             n = sum(b["karar"] == "sakla" for b in v["bul"])
-            t = f"{n} eşya sakla" if n else "Saklanacak eşya görünmüyor"
+            t = ce("{n} eşya sakla", n=n) if n else ce("Saklanacak eşya görünmüyor")
             w = fm.horizontalAdvance(t) + 28
             self.ozet = (QRect((e.size().width() - w) // 2, 14, w, fm.height() + 12), t)
             ekle(self.ozet[0])
@@ -219,14 +221,14 @@ class Ogretici(QWidget):
     def __init__(self, img, ekran, kut, oneri=None):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.setAttribute(Qt.WA_DeleteOnClose)
-        self.setWindowTitle("Simge öğret")
+        self.setWindowTitle(ce("Simge öğret"))
         self.img, self.kut, self.oneri = img, kut, oneri
         self.pm = pix(img)
         self.setGeometry(ekran.geometry())
         self.o = min(self.width() / img.shape[1], self.height() / img.shape[0])
         self.bas = self.kutu = None
         self.tamamlar = []
-        self.mesaj = "Eşyanın resmini çerçevele. Adet yazısı ve kutu kenarı dışarıda kalsın."
+        self.mesaj = ce("Eşyanın resmini çerçevele. Adet yazısı ve kutu kenarı dışarıda kalsın.")
         self.setCursor(Qt.CrossCursor)
         self.setMouseTracking(True)
         self.sec = s = QFrame(self)
@@ -234,8 +236,8 @@ class Ogretici(QWidget):
         s.setCursor(Qt.ArrowCursor)
         s.setFixedSize(350, 450)
         l = QVBoxLayout(s)
-        l.addWidget(yazi("baslik", "Bu hangi eşya?"))
-        self.ara = QLineEdit(placeholderText="Yazarak ara, Enter ile kaydet")
+        l.addWidget(yazi("baslik", ce("Bu hangi eşya?")))
+        self.ara = QLineEdit(placeholderText=ce("Yazarak ara, Enter ile kaydet"))
         self.ara.textChanged.connect(self.doldur)
         self.ara.returnPressed.connect(self.kaydet)
         self.ara.installEventFilter(self)
@@ -244,8 +246,8 @@ class Ogretici(QWidget):
         l.addWidget(self.ara)
         l.addWidget(self.lst)
         a = QHBoxLayout()
-        a.addWidget(dugme("Kaydet", self.kaydet, "ana"))
-        a.addWidget(dugme("Vazgeç", self.vazgec))
+        a.addWidget(dugme(ce("Kaydet"), self.kaydet, "ana"))
+        a.addWidget(dugme(ce("Vazgeç"), self.vazgec))
         l.addLayout(a)
         s.hide()
 
@@ -264,7 +266,7 @@ class Ogretici(QWidget):
         f.setPixelSize(16)
         f.setWeight(QFont.DemiBold)
         p.setFont(f)
-        t = self.mesaj + "    Tek tık: son boyutta çerçeve.    Çıkış: Esc"
+        t = self.mesaj + ce("    Tek tık: son boyutta çerçeve.    Çıkış: Esc")
         r = QRect(0, 0, QFontMetrics(f).horizontalAdvance(t) + 40, 40)
         r.moveCenter(QPoint(self.width() // 2, 30))
         p.fillRect(r, QColor("#26231F"))
@@ -293,7 +295,7 @@ class Ogretici(QWidget):
             r.moveCenter(bas)
         r = r.intersected(QRect(0, 0, int(self.img.shape[1] * self.o), int(self.img.shape[0] * self.o)))
         if min(r.width(), r.height()) / self.o < 20:
-            self.kutu, self.mesaj = None, "Çerçeve çok küçük, resmin tamamına yakınını seç."
+            self.kutu, self.mesaj = None, ce("Çerçeve çok küçük, resmin tamamına yakınını seç.")
             return self.update()
         self.kutu = r
         x = r.right() + 12 if r.right() + 370 < self.width() else max(8, r.left() - 362)
@@ -314,8 +316,8 @@ class Ogretici(QWidget):
             ad.insert(0, self.oneri)
         self.lst.clear()
         for e in ad:
-            if all(w in e.lower() for w in q):
-                i = QListWidgetItem(("✓  " if e in ogr else "") + e)
+            if all(w in ce(e).lower() for w in q):
+                i = QListWidgetItem(("✓  " if e in ogr else "") + ce(e))
                 i.setData(Qt.UserRole, e)
                 self.lst.addItem(i)
         self.lst.setCurrentRow(0)
@@ -343,14 +345,14 @@ class Ogretici(QWidget):
         x1, y1 = round((r.right() + 1) / self.o), round((r.bottom() + 1) / self.o)
         parca = self.img[y0:y1, x0:x1]
         if parca.std() < 3:
-            self.mesaj = "Bu bölge düz renk, ayırt edilemez. Eşyanın kendisini çerçevele."
+            self.mesaj = ce("Bu bölge düz renk, ayırt edilemez. Eşyanın kendisini çerçevele.")
             return self.vazgec()
         self.kut.ekle(ad, parca, self.img.shape[0], x0, y0)
         if ad != CAPA:
             Ogretici.son_boy = r.size()
         self.tamamlar.append(QRect(r))
         self.oneri = None
-        self.mesaj = f"Kaydedildi: {ad}. Sıradakini çerçevele."
+        self.mesaj = ce("Kaydedildi: {ad}. Sıradakini çerçevele.", ad=ce(ad))
         self.vazgec()
 
     def keyPressEvent(self, e):
@@ -379,25 +381,25 @@ class Satir(QWidget):
         l.addSpacing(4)
         l.addWidget(self.ad, 1)
         l.addWidget(self.sayi)
-        for t, d, n in (("−", -1, "azalt"), ("+", 1, "artır")):
+        for t, d, n in (("−", -1, ce("{esya} azalt", esya=esya)), ("+", 1, ce("{esya} artır", esya=esya))):
             b = dugme(t, lambda d=d: app.depo_deg(esya, d), "adet")
-            b.setAccessibleName(f"{esya} {n}")
+            b.setAccessibleName(n)
             l.addWidget(b)
 
     def yenile(self, resimler=True):
         var, top = self.app.depo.get(self.esya, 0), ihtiyac(self.esya, self.app.acik)
         self.sayi.setText(f"{var} / {top}")
-        self.sayi.setToolTip("Depoda olan / açık setler için gereken")
+        self.sayi.setToolTip(ce("Depoda olan / açık setler için gereken"))
         self.sayi.setStyleSheet(f"color: {'#6CCB8B' if top and var >= top else '#A9A294'}")
         if resimler:
             r = self.app.resim(self.esya)
             if r is None:
                 self.resim.setPixmap(QPixmap())
                 self.resim.setText("?")
-                self.resim.setToolTip("Simgesi yok")
+                self.resim.setToolTip(ce("Simgesi yok"))
             else:
                 self.resim.setPixmap(pix(r).scaled(36, 36, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-                self.resim.setToolTip("Tanınıyor")
+                self.resim.setToolTip(ce("Tanınıyor"))
         self.ad.setStyleSheet("" if self.esya in self.app.ogr else "color: #A9A294")
 
 
@@ -418,7 +420,7 @@ class Kart(QFrame):
         a.setStyleSheet("color: #A9A294")
         b.addWidget(a)
         b.addStretch()
-        self.top = QCheckBox("Topluyorum")
+        self.top = QCheckBox(ce("Topluyorum"))
         self.top.setChecked(sid in app.acik)
         self.top.toggled.connect(lambda v: app.set_ac(sid, v))
         b.addWidget(self.top)
@@ -427,8 +429,8 @@ class Kart(QFrame):
         for s in self.satirlar:
             l.addWidget(s)
         l.addStretch()
-        self.pk = dugme("Paketledim", lambda: app.paketle(sid))
-        self.pk.setToolTip("Setin parçalarını depo sayımından düşer")
+        self.pk = dugme(ce("Paketledim"), lambda: app.paketle(sid))
+        self.pk.setToolTip(ce("Setin parçalarını depo sayımından düşer"))
         l.addWidget(self.pk, 0, Qt.AlignRight)
 
     def yenile(self, resimler=True):
@@ -453,10 +455,15 @@ class Uygulama(QWidget):
         super().__init__()
         self.setObjectName("pencere")
         self.setAttribute(Qt.WA_StyledBackground)
-        self.setWindowTitle("ROB RUN Koleksiyon İşaretleyici")
         self.resize(1040, 800)
         self.setMinimumSize(780, 560)
+        ilk = not os.path.exists(AYAR)
         self.ayar = json_oku(AYAR, VARSAYILAN)
+        if self.ayar["dil"] not in dil.DILLER:
+            # Eski surumler yalnizca Turkceydi; yeni kurulumda Windows'un diline uy
+            tr = not ilk or (QLocale.system().uiLanguages() or [""])[0].startswith("tr")
+            self.ayar["dil"] = "tr" if tr else "en"
+        dil.sec(self.ayar["dil"])
         d = json_oku(DURUM, {"acik": list(SETLER), "depo": {}})
         self.acik, self.depo = {k for k in d["acik"] if k in SETLER}, d["depo"]
         self.kut = Kutuphane(os.path.join(KOK, "simgeler"))
@@ -473,18 +480,18 @@ class Uygulama(QWidget):
         self.motor.sonuc.connect(self.sonuc_geldi)
         self.motor.temizle.connect(self.temizle)
         self.motor.hal.connect(self.hal_geldi)
-        self.motor.hata.connect(lambda t: self.bildir("Tarama hatası: " + t))
+        self.motor.hata.connect(lambda t: self.bildir(ce("Tarama hatası: {hata}", hata=t)))
         self.motor.oran.connect(self.oran_geldi)
         self.motor.sorun.connect(lambda t: QTimer.singleShot(50, lambda: self.bildir(t, 20000)))
         self.motor.oran_yok.connect(lambda: self.bildir(
-            "Tanıdığım eşya çıkmadı. Çantanda en az bir koleksiyon eşyası olsun; 20 saniye sonra yine bakarım."))
+            ce("Tanıdığım eşya çıkmadı. Çantanda en az bir koleksiyon eşyası olsun; 20 saniye sonra yine bakarım.")))
         self.hal_kod = ""
         self.arayuz()
         self.hal_geldi("oyun_yok" if self.motor.oto else "kapali")
         self.kopru = Kopru()
         self.kopru.tus.connect(lambda i: self.f8() if i == 0 else self.ogret())
         self.kopru.tus_hata.connect(lambda t: self.bildir(
-            f"{t} tuşunu başka bir program kullanıyor. Ayarlar'dan değiştir."))
+            ce("{tus} tuşunu başka bir program kullanıyor. Ayarlar'dan değiştir.", tus=t)))
         sistem.tuslari_dinle([self.ayar["tara_tusu"], self.ayar["ogret_tusu"]],
                              self.kopru.tus.emit, self.kopru.tus_hata.emit)
         self.kopru.indi.connect(self.indi)
@@ -536,15 +543,15 @@ class Uygulama(QWidget):
 
     def indi(self, n, top, hata):
         if n >= 0:
-            self.not_ = f"Simgeler indiriliyor: {n} / {top}"
+            self.not_ = ce("Simgeler indiriliyor: {n} / {top}", n=n, top=top)
             return self.hal_geldi(self.hal_kod)
         self.indiriyor = False
         self.indir_d.setEnabled(True)
         self.hazir.yukle(HAZIR, DOSYA)
         self.yenile()
         k = len(self.hazir.ham)
-        self.bildir(f"{k} simge hazır. Oyunda envanterini açabilirsin." if k == top else
-                    f"{k} / {top} simge indi. Simgeler sayfasından yeniden dene. ({hata})", 15000)
+        self.bildir(ce("{n} simge hazır. Oyunda envanterini açabilirsin.", n=k) if k == top else
+                    ce("{n} / {top} simge indi. Simgeler sayfasından yeniden dene. ({hata})", n=k, top=top, hata=hata), 15000)
 
     def oran_geldi(self, anahtar, o):
         self.ayar["olculer"][anahtar] = o
@@ -556,7 +563,7 @@ class Uygulama(QWidget):
         json_yaz(AYAR, self.ayar)
         self.motor.sonraki_olcek = 0
         self.motor.yeniden()
-        self.bildir("Envanteri bir sonraki açışında yeniden ayarlanacak.")
+        self.bildir(ce("Envanteri bir sonraki açışında yeniden ayarlanacak."))
 
     def anlik(self):
         """Tarama is parcacigi icin degismez kopya."""
@@ -564,7 +571,24 @@ class Uygulama(QWidget):
                     oyun_basligi=self.ayar["oyun_basligi"], oranlar=dict(self.ayar["olculer"]))
 
     # ---------- yerlesim ----------
+    def dil_deg(self, kod):
+        if kod == self.ayar["dil"] or self.ogretici:
+            return
+        dil.sec(kod)
+        self.ayar_yaz("dil", kod)
+        self.gizle_z.stop()
+        self.kaplama.hide()
+        self.motor.gizlendi = True   # kutular yeni dilde yeniden cizilsin
+        QWidget().setLayout(self.layout())   # eski sayfalari birak
+        self.not_ = ""
+        self.arayuz()
+        self.salter.setChecked(self.motor.oto)
+        self.indir_d.setEnabled(not self.indiriyor)
+        self.sekmeler[2].click()
+        self.hal_geldi(self.hal_kod)
+
     def arayuz(self):
+        self.setWindowTitle(ce("ROB RUN Koleksiyon İşaretleyici"))
         ana = QVBoxLayout(self)
         ana.setContentsMargins(0, 0, 0, 0)
         ana.setSpacing(0)
@@ -580,25 +604,27 @@ class Uygulama(QWidget):
         m.addWidget(self.alt_l)
         s.addLayout(m, 1)
         s.addSpacing(16)
-        s.addWidget(QLabel("Otomatik"))
+        s.addWidget(QLabel(ce("Otomatik")))
         self.salter = Salter(self.motor.oto)
         self.salter.toggled.connect(self.oto_deg)
         s.addWidget(self.salter)
         s.addSpacing(12)
-        self.ogret_d = dugme(f"Simge öğret ({self.ayar['ogret_tusu']})", self.ogret_dugme, "ana")
+        self.ogret_d = dugme(ce("Simge öğret ({tus})", tus=self.ayar["ogret_tusu"]), self.ogret_dugme, "ana")
         s.addWidget(self.ogret_d)
         ul.addLayout(s)
         ul.addSpacing(8)
         t = QHBoxLayout()
         t.setSpacing(0)
         self.sayfa = QStackedWidget()
-        g = QButtonGroup(self)
-        for i, (ad, w) in enumerate((("Setler", self.setler_sayfasi()), ("Simgeler", self.simge_sayfasi()),
-                                     ("Ayarlar", self.ayar_sayfasi()))):
+        g = self.sekme_g = QButtonGroup(self)
+        self.sekmeler = []
+        for i, (ad, w) in enumerate(((ce("Setler"), self.setler_sayfasi()), (ce("Simgeler"), self.simge_sayfasi()),
+                                     (ce("Ayarlar"), self.ayar_sayfasi()))):
             b = dugme(ad, lambda i=i: self.sayfa.setCurrentIndex(i), "sekme")
             b.setCheckable(True)
             b.setChecked(i == 0)
             g.addButton(b)
+            self.sekmeler.append(b)
             t.addWidget(b)
             self.sayfa.addWidget(w)
         t.addStretch()
@@ -621,14 +647,14 @@ class Uygulama(QWidget):
         l = QVBoxLayout(w)
         l.setContentsMargins(24, 16, 12, 0)
         h = QHBoxLayout()
-        self.ara = QLineEdit(placeholderText="Eşya veya set ara")
+        self.ara = QLineEdit(placeholderText=ce("Eşya veya set ara"))
         self.ara.setClearButtonEnabled(True)
         self.ara.setMaximumWidth(280)
         self.ara.textChanged.connect(self.suz)
         h.addWidget(self.ara, 1)
         h.addSpacing(8)
         self.kad = QButtonGroup(self)
-        for i, (k, ad) in enumerate([("", "Hepsi")] + [(k, v[0]) for k, v in KADEME.items()]):
+        for i, (k, ad) in enumerate([("", ce("Hepsi"))] + [(k, v[0]) for k, v in KADEME.items()]):
             b = dugme(ad, self.suz, "suzgec")
             b.setCheckable(True)
             b.setChecked(i == 0)
@@ -636,7 +662,7 @@ class Uygulama(QWidget):
             self.kad.addButton(b)
             h.addWidget(b)
         h.addStretch()
-        self.ekle_d = dugme("Son bulunanları depoya ekle", self.depoya_ekle)
+        self.ekle_d = dugme(ce("Son bulunanları depoya ekle"), self.depoya_ekle)
         h.addWidget(self.ekle_d)
         h.addSpacing(12)
         l.addLayout(h)
@@ -648,7 +674,7 @@ class Uygulama(QWidget):
         self.izgara.setColumnStretch(0, 1)
         self.izgara.setColumnStretch(1, 1)
         self.kartlar = [Kart(s, self) for s in SETLER]
-        self.bos = yazi("alt", "Aramana uyan set yok.")
+        self.bos = yazi("alt", ce("Aramana uyan set yok."))
         l.addWidget(self.bos)
         l.addWidget(self.kaydir(ic), 1)
         self.suz()
@@ -679,14 +705,15 @@ class Uygulama(QWidget):
         l.setSpacing(10)
         self.simge_b = yazi("baslik", "")
         l.addWidget(self.simge_b)
-        l.addWidget(yazi("alt", "Simgeler robrun.info sitesinden bu bilgisayara iner. Hakları oyunun sahiplerine "
-                         "aittir, paylaşma. Bir eşya oyunda tanınmıyorsa çantanı aç, "
-                         f"{self.ayar['ogret_tusu']}'a bas, resmini çerçevele ve adını seç.", True))
+        l.addWidget(yazi("alt", ce(
+            "Simgeler robrun.info sitesinden bu bilgisayara iner. Hakları oyunun sahiplerine aittir, paylaşma. Bir eşya "
+            "oyunda tanınmıyorsa çantanı aç, {tus} tuşuna bas, resmini çerçevele ve adını seç.",
+            tus=self.ayar["ogret_tusu"]), True))
         h = QHBoxLayout()
-        self.indir_d = dugme("Simgeleri yeniden indir", lambda: self.indir(True))
+        self.indir_d = dugme(ce("Simgeleri yeniden indir"), lambda: self.indir(True))
         h.addWidget(self.indir_d)
-        h.addWidget(dugme("Ekran görüntüsünden öğret", self.ogret_dosya))
-        self.unut_d = dugme("Öğrettiğimi sil", self.unut)
+        h.addWidget(dugme(ce("Ekran görüntüsünden öğret"), self.ogret_dosya))
+        self.unut_d = dugme(ce("Öğrettiğimi sil"), self.unut)
         h.addWidget(self.unut_d)
         h.addStretch()
         l.addLayout(h)
@@ -704,7 +731,9 @@ class Uygulama(QWidget):
         def bolum(b, a, *ws):
             l.addWidget(yazi("baslik", b))
             x = yazi("alt", a, True)
-            x.setMaximumWidth(680)
+            x.setFixedWidth(680)
+            x.ensurePolished()
+            x.setMinimumHeight(x.heightForWidth(680))   # uzun aciklamanin sonu kesilmesin
             l.addWidget(x)
             h = QHBoxLayout()
             for y in ws:
@@ -712,34 +741,43 @@ class Uygulama(QWidget):
             h.addStretch()
             l.addLayout(h)
             l.addSpacing(18)
+        self.dil_k = QComboBox()
+        for kod, ad in dil.DILLER.items():
+            self.dil_k.addItem(ad, kod)
+        self.dil_k.setCurrentIndex(self.dil_k.findData(self.ayar["dil"]))
+        # Sayfa yeniden kuruldugu icin secim kutusunun isi bitsin
+        self.dil_k.activated.connect(lambda i: QTimer.singleShot(0, lambda: self.dil_deg(list(dil.DILLER)[i])))
+        bolum(ce("Dil") if self.ayar["dil"] == "en" else "Dil / Language", ce("Programın ve kutulardaki yazıların dili."), self.dil_k)
         self.oyun_l = QLabel()
-        self.oyun_d = dugme("Oyunu tanıt", self.oyun_tanit)
-        bolum("Oyun penceresi", "Program oyunu pencere adından tanır. Oyun açıkken hâlâ \"Oyun bekleniyor\" "
-              "yazıyorsa düğmeye bas ve 5 saniye içinde oyuna geç.", self.oyun_d, self.oyun_l)
+        self.oyun_d = dugme(ce("Oyunu tanıt"), self.oyun_tanit)
+        bolum(ce("Oyun penceresi"), ce(
+            "Program oyunu pencere adından tanır. Oyun açıkken hâlâ \"Oyun bekleniyor\" yazıyorsa düğmeye bas ve "
+            "5 saniye içinde oyuna geç."), self.oyun_d, self.oyun_l)
         self.capa_l = QLabel()
-        self.capa_d = dugme("İşareti sil", self.capa_sil)
-        bolum("Envanterin açıldığını anlama", "Program normalde fare imlecinin görünmesine bakar. Kutular envanter "
-              "açıkken çıkmıyorsa ya da kapalıyken de kalıyorsa: envanter ekranında hep aynı yerde duran bir yazıyı "
-              f"{self.ayar['ogret_tusu']} ile çerçevele ve \"{CAPA}\" adıyla kaydet. Çanta ve bagaj için ayrı ayrı "
-              "öğretebilirsin.", self.capa_d, self.capa_l)
-        bolum("Simge ölçüsü", "Simgelerin ekranındaki boyu, envanteri ilk açtığında bir kez ayarlanır. Oyunun arayüz "
-              "boyutunu değiştirirsen yeniden ayarla.", dugme("Yeniden ayarla", self.oran_sil))
+        self.capa_d = dugme(ce("İşareti sil"), self.capa_sil)
+        bolum(ce("Envanterin açıldığını anlama"), ce(
+            "Program normalde fare imlecinin görünmesine bakar. Kutular envanter açıkken çıkmıyorsa ya da kapalıyken de "
+            "kalıyorsa: envanter ekranında hep aynı yerde duran bir yazıyı {tus} ile çerçevele ve \"{ad}\" adıyla kaydet. "
+            "Çanta ve bagaj için ayrı ayrı öğretebilirsin.", tus=self.ayar["ogret_tusu"], ad=ce(CAPA)), self.capa_d, self.capa_l)
+        bolum(ce("Simge ölçüsü"), ce(
+            "Simgelerin ekranındaki boyu, envanteri ilk açtığında bir kez ayarlanır. Oyunun arayüz boyutunu "
+            "değiştirirsen yeniden ayarla."), dugme(ce("Yeniden ayarla"), self.oran_sil))
         self.esik = QDoubleSpinBox(minimum=0.6, maximum=0.98, singleStep=0.01, decimals=2)
         self.esik.setButtonSymbols(QDoubleSpinBox.NoButtons)
         self.esik.setMinimumWidth(80)
         self.esik.setValue(float(self.ayar["esik"]))
         self.esik.valueChanged.connect(lambda v: self.ayar_yaz("esik", round(v, 2)))
-        bolum("Benzerlik sınırı", "Yanlış eşya işaretleniyorsa yükselt, öğrettiğin eşya bulunmuyorsa düşür. "
-              "Başlangıç değeri 0,86.", self.esik)
+        bolum(ce("Benzerlik sınırı"), ce(
+            "Yanlış eşya işaretleniyorsa yükselt, öğrettiğin eşya bulunmuyorsa düşür. Başlangıç değeri 0,86."), self.esik)
         ks = []
-        for a, ad in (("tara_tusu", "Tara"), ("ogret_tusu", "Öğret")):
+        for a, ad in (("tara_tusu", ce("Tara")), ("ogret_tusu", ce("Öğret"))):
             c = QComboBox()
             c.addItems([f"F{i}" for i in range(1, 13)])
             c.setCurrentText(self.ayar[a])
             c.currentTextChanged.connect(lambda t, a=a: (self.ayar_yaz(a, t),
-                                         self.bildir("Yeni tuş, programı kapatıp açınca geçerli olur.")))
+                                         self.bildir(ce("Yeni tuş, programı kapatıp açınca geçerli olur."))))
             ks += [QLabel(ad), c]
-        bolum("Kısayol tuşları", "Otomatik kapalıyken de tara tuşu çalışır. Oyunda kullandığın bir tuşu seçme.", *ks)
+        bolum(ce("Kısayol tuşları"), ce("Otomatik kapalıyken de tara tuşu çalışır. Oyunda kullandığın bir tuşu seçme."), *ks)
         l.addStretch()
         return self.kaydir(w)
 
@@ -748,16 +786,16 @@ class Uygulama(QWidget):
         self.hal_kod = kod
         t, o = self.ayar["tara_tusu"], self.ayar["ogret_tusu"]
         b, a = {
-            "kapali": ("Otomatik kapalı", f"Çantan açıkken {t} ile işaretle."),
-            "durakladi": ("Simge öğretiliyor", "Bitince Esc ile çık."),
-            "oyun_yok": ("Oyun bekleniyor", "ROB RUN öne gelince kendiliğinden başlar."),
-            "simge_yok": ("Oyun açık, ama simge yok", "Simgeler sayfasından indir."),
-            "olcek": ("Simge ölçüsü ayarlanıyor", "Yalnızca ilk seferde. Envanteri açık tut, birazdan biter."),
-            "bekliyor": ("Oyun açık", "Envanterini açınca eşyalar işaretlenecek."),
-            "tariyor": ("Envanter taranıyor", ""),
+            "kapali": (ce("Otomatik kapalı"), ce("Çantan açıkken {tus} ile işaretle.", tus=t)),
+            "durakladi": (ce("Simge öğretiliyor"), ce("Bitince Esc ile çık.")),
+            "oyun_yok": (ce("Oyun bekleniyor"), ce("ROB RUN öne gelince kendiliğinden başlar.")),
+            "simge_yok": (ce("Oyun açık, ama simge yok"), ce("Simgeler sayfasından indir.")),
+            "olcek": (ce("Simge ölçüsü ayarlanıyor"), ce("Yalnızca ilk seferde. Envanteri açık tut, birazdan biter.")),
+            "bekliyor": (ce("Oyun açık"), ce("Envanterini açınca eşyalar işaretlenecek.")),
+            "tariyor": (ce("Envanter taranıyor"), ""),
         }[kod]
         if kod == "oyun_yok" and not self.ogr:
-            b, a = "Önce simgeler gerekli", "Simgeler sayfasından indir."
+            b, a = ce("Önce simgeler gerekli"), ce("Simgeler sayfasından indir.")
         if kod == "tariyor":
             a = self.ozet()
         self.hal_l.setText(b)
@@ -771,8 +809,8 @@ class Uygulama(QWidget):
 
     def ozet(self):
         s = {k: sum(b["karar"] == k for b in self.son) for k in ("sakla", "depoda", "fazla")}
-        return f"{s['sakla']} sakla, {s['depoda']} depoda var, {s['fazla']} fazla" if self.son \
-            else "Tanıdığım koleksiyon eşyası görünmüyor."
+        return ce("{sakla} sakla, {depoda} depoda var, {fazla} fazla", **s) if self.son \
+            else ce("Tanıdığım koleksiyon eşyası görünmüyor.")
 
     def yenile(self, resimler=True):
         self.ogr = self.tanidiklar()
@@ -781,13 +819,13 @@ class Uygulama(QWidget):
         self.motor.yeniden()
         if resimler:
             n = len(self.ogr - set(OZEL))
-            self.simge_b.setText(f"{len(ESYALAR)} eşyanın {n} simgesi hazır")
+            self.simge_b.setText(ce("{top} eşyanın {n} simgesi hazır", top=len(ESYALAR), n=n))
             self.simge_l.clear()
             for e in sorted(ESYALAR + list(OZEL), key=lambda e: e not in self.ogr):
                 if e in OZEL and e not in self.ogr:
                     continue
                 kac = sum(k["ad"] == e for k in self.kut.kayitlar)
-                i = QListWidgetItem(e + (f"   ({kac} resim)" if kac > 1 else "   (sen öğrettin)" if kac else "" if e in self.ogr else "   simgesi yok"))
+                i = QListWidgetItem(ce(e) + (ce("   ({n} resim)", n=kac) if kac > 1 else ce("   (sen öğrettin)") if kac else "" if e in self.ogr else ce("   simgesi yok")))
                 i.setData(Qt.UserRole, e)
                 r = self.resim(e)
                 if r is not None:
@@ -796,10 +834,10 @@ class Uygulama(QWidget):
                     i.setForeground(QColor("#A9A294"))
                 self.simge_l.addItem(i)
             self.unut_yenile()
-        self.oyun_l.setText(f"Kayıtlı ad: {self.ayar['oyun_basligi']}" if self.ayar["oyun_basligi"]
-                            else "Kendiliğinden tanınıyor")
+        self.oyun_l.setText(ce("Kayıtlı ad: {ad}", ad=self.ayar["oyun_basligi"]) if self.ayar["oyun_basligi"]
+                            else ce("Kendiliğinden tanınıyor"))
         nc = len(self.kut.capalar())
-        self.capa_l.setText(f"{nc} işaret öğretildi" if nc else "İmleç kullanılıyor")
+        self.capa_l.setText(ce("{n} işaret öğretildi", n=nc) if nc else ce("İmleç kullanılıyor"))
         self.capa_d.setEnabled(bool(nc))
         self.ekle_d.setEnabled(any(b["karar"] == "sakla" and not b["yigin"] for b in self.son))
 
@@ -824,7 +862,7 @@ class Uygulama(QWidget):
         for e, n in SETLER[sid].items():
             self.depo[e] = max(0, self.depo.get(e, 0) - n)
         self.kaydet()
-        self.bildir(f"{sid} paketlendi, parçaları depodan düşüldü.")
+        self.bildir(ce("{sid} paketlendi, parçaları depodan düşüldü.", sid=sid))
 
     def depoya_ekle(self):
         al = [b for b in self.son if b["karar"] == "sakla" and not b["yigin"]]
@@ -832,7 +870,7 @@ class Uygulama(QWidget):
             self.depo[b["ad"]] = self.depo.get(b["ad"], 0) + 1
         self.son = []
         self.kaydet()
-        self.bildir(f"{len(al)} eşya depoya eklendi. ×10 malzemeleri + ile elle gir.")
+        self.bildir(ce("{n} eşya depoya eklendi. ×10 malzemeleri + ile elle gir.", n=len(al)))
 
     # ---------- tarama ----------
     def oto_deg(self, v):
@@ -845,7 +883,7 @@ class Uygulama(QWidget):
             self.gizle_z.stop()
             return self.elle_gizle()
         if not self.ogr:
-            return self.bildir("Henüz simge yok. Simgeler sayfasından indir.")
+            return self.bildir(ce("Henüz simge yok. Simgeler sayfasından indir."))
         self.motor.tara()
 
     def sonuc_geldi(self, v):
@@ -899,12 +937,12 @@ class Uygulama(QWidget):
         self.ogret_ac(sistem.yakala(m), ekran_bul(m["left"], m["top"]))
 
     def ogret_dosya(self):
-        yol, _ = QFileDialog.getOpenFileName(self, "Ekran görüntüsü seç", "", "Görüntü (*.png *.jpg *.jpeg *.bmp)")
+        yol, _ = QFileDialog.getOpenFileName(self, ce("Ekran görüntüsü seç"), "", ce("Görüntü") + " (*.png *.jpg *.jpeg *.bmp)")
         if not yol:
             return
         img = resim_oku(yol)
         if img is None:
-            return self.bildir("Bu dosya görüntü olarak açılamadı.")
+            return self.bildir(ce("Bu dosya görüntü olarak açılamadı."))
         self.motor.durakla = True
         self.ogret_ac(img, self.screen())
 
@@ -938,15 +976,15 @@ class Uygulama(QWidget):
     def oyun_tanit(self, kalan=5):
         if kalan:
             self.oyun_d.setEnabled(False)
-            self.oyun_l.setText(f"Şimdi oyuna geç… {kalan}")
+            self.oyun_l.setText(ce("Şimdi oyuna geç… {n}", n=kalan))
             return QTimer.singleShot(1000, lambda: self.oyun_tanit(kalan - 1))
         t, biz = sistem.on_pencere()
         self.oyun_d.setEnabled(True)
         if t.strip() and not biz:
             self.ayar_yaz("oyun_basligi", t)
-            self.oyun_l.setText(f"Kayıtlı ad: {t}")
+            self.oyun_l.setText(ce("Kayıtlı ad: {ad}", ad=t))
         else:
-            self.oyun_l.setText("Oyun penceresi öne gelmedi, tekrar dene.")
+            self.oyun_l.setText(ce("Oyun penceresi öne gelmedi, tekrar dene."))
 
     def closeEvent(self, e):
         self.motor.kapat()
@@ -976,7 +1014,7 @@ def main():
     app.setQuitOnLastWindowClosed(False)
     kilit = QLockFile(os.path.join(KOK, "calisiyor.lock"))
     if not kilit.tryLock(100):
-        QMessageBox.information(None, "ROB RUN Koleksiyon İşaretleyici", "Program zaten açık.")
+        QMessageBox.information(None, "ROB RUN", "Program zaten açık. / The program is already running.")
         return
     sistem.oncelik_dusur()
     u = Uygulama()
