@@ -1,50 +1,53 @@
-# ROB RUN Koleksiyon İşaretleyici
+# ROB RUN Collection Marker
 
-ROB RUN oyununda envanteri açınca Koleksiyon Masası setlerine ait eşyaları ekranda kutuyla işaretler.
-Neyi saklayacağını, neyin fazla olduğunu bir bakışta görürsün.
+Open your inventory in ROB RUN and this tool draws boxes around the items that belong to Collection Table sets,
+so you can see at a glance what to keep and what is extra.
 
-Bu bir hayran projesidir. Kefir, Steam veya robrun.info ile bağlantısı yoktur.
+This is a fan project. It is not affiliated with Kefir, Steam or robrun.info.
 
-## Ban riski
+> The program's interface is currently in Turkish. The labels you will see are explained below.
 
-Program yalnızca ekran görüntüsüne bakar ve ayrı bir pencerede kutu çizer. Oyunun belleğini okumaz, dosyalarını
-değiştirmez, oyuna tuş veya fare göndermez. Yine de oyunda Easy Anti-Cheat var ve Kefir onaylı araç listesi
-yayımlamadı. **Risk sıfır değildir, kullanım kararı sana aittir.**
+## Ban risk
 
-## Kurulum
+The program only looks at screenshots and draws boxes in a separate window. It does not read the game's memory,
+modify its files, or send any key presses or mouse input to it. However, the game uses Easy Anti-Cheat and Kefir has
+not published a list of approved tools. **The risk is not zero. Use it at your own discretion.**
 
-Windows ve [Python](https://www.python.org/downloads/) 3.10 veya üstü gerekir. Python'u kurarken
-"Add python.exe to PATH" kutusunu işaretle.
+## Installation
 
-1. Projeyi indir ve kalıcı bir klasöre çıkar.
-2. `baslat.bat` dosyasına çift tıkla. İlk açılışta gerekli parçaları indirir (yaklaşık 150 MB).
-3. Program ilk açılışta eşya simgelerini robrun.info sitesinden indirir.
+You need Windows and [Python](https://www.python.org/downloads/) 3.10 or later. Tick "Add python.exe to PATH" when
+installing Python.
 
-Sonraki açılışlarda da `baslat.bat` kullanılır, yeniden kurulum yapmaz.
+1. Download the project and extract it to a permanent folder.
+2. Double-click `baslat.bat`. The first run downloads the required packages (about 150 MB).
+3. On first launch, the program downloads the item icons from robrun.info.
 
-## Kullanım
+Use `baslat.bat` to start the program after that too. It will not reinstall anything.
 
-Çantanda birkaç koleksiyon eşyası varken envanteri aç ve ilk seferde birkaç saniye bekle. Program simge boyutunu
-ekranına göre bir kez ayarlar.
+## Usage
 
-| Kutu | Anlamı |
+Open your inventory with a few collection items in your bag and wait a few seconds the first time. The program
+calibrates the icon size for your screen once.
+
+| Box | Meaning |
 |---|---|
-| Renkli, set kodlu | Sakla (B mavi, A yeşil, S mor, U turuncu) |
-| Gri DEPODA | Gereken adet depo sayımında kayıtlı |
-| Gri FAZLA | Açık setlerin ihtiyacından fazla |
-| Kutusuz | Koleksiyon eşyası değil ya da tanınmadı. Satmadan önce listeden kontrol et |
+| Colored, with set code | Keep it (B blue, A green, S purple, U orange) |
+| Gray, DEPODA ("in storage") | Your storage count already covers the amount needed |
+| Gray, FAZLA ("extra") | More than your active sets need |
+| No box | Not a collection item, or not recognized. Check the list before selling |
 
-- **F8** elle tarar.
-- **F9** tanınmayan eşyayı öğretir: resmini çerçevele, adını yaz, Enter.
+- **F8** scans manually.
+- **F9** teaches the program an item it does not recognize: draw a frame around its icon, type its name, press Enter.
 
-Kutular tam ekranda görünmezse oyunu pencereli modda çalıştır.
+If the boxes do not show up in fullscreen, run the game in windowed mode.
 
-## Gizlilik
+## Privacy
 
-Program ekran görüntüsünü bilgisayarından dışarı göndermez. İnternete yalnızca simgeleri indirmek için bağlanır.
-F8 hiçbir eşya bulamazsa son ekran görüntüsü yalnızca senin bilgisayarındaki `tani` klasörüne yazılır. O klasörü
-paylaşmadan önce içine bak.
+The program never sends your screenshots anywhere. It only goes online to download the icons. If an F8 scan finds
+nothing, the last screenshot is saved to the `tani` folder on your own computer. Check what is in that folder before
+sharing it.
 
-## Lisans
+## License
 
-Kod [MIT](LICENSE) lisanslıdır. Oyunun adı ve görselleri sahiplerine aittir, bu depoda oyun görseli yoktur.
+The code is released under the [MIT License](LICENSE). The game's name and artwork belong to their respective owners.
+This repository contains no game artwork.
