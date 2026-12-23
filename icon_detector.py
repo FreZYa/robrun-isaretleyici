@@ -4,14 +4,15 @@ Once sahnenin kucuk gri halinde maskeli korelasyon, sonra renkli dogrulama."""
 import os
 import cv2
 import numpy as np
-from eslestirme import HAVUZ
+from template_library import HAVUZ
 
 KABA = 0.18        # kaba taramada simge olcegi (1 hucre ~ 27 piksel)
 KABA_ESIK = 0.7
 RENK = 45
-# 1080p'ye gore 0.50 civari; once yakin, bulunmazsa uzak oranlar denenir
-ORANLAR = [0.50 * 1.035 ** k for k in sorted(range(-7, 8), key=abs)]
-UZAK = [0.50 * 1.035 ** k for k in sorted([*range(-14, -7), *range(8, 20)], key=abs)]
+# Denenecek olculer 1080p'de 0.50 * ADIM ** k; once yakin k'ler, bulunmazsa uzaklar
+ADIM = 1.035
+YAKIN = sorted(range(-7, 8), key=abs)
+UZAK = sorted([*range(-14, -7), *range(8, 20)], key=abs)
 
 
 def _hazirla(img, o):
@@ -33,7 +34,7 @@ class HazirSimgeler:
                 if img is not None and img.ndim == 3 and img.shape[2] == 4:
                     ham[ad] = img
         # Oyunda sitedekinden farkli cizilen simgeler: "Ad.png" (ozgun boyda, saydam)
-        ek = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ek_simgeler")
+        ek = os.path.join(os.path.dirname(os.path.abspath(__file__)), "extra_icons")
         for d in sorted(os.listdir(ek)) if os.path.isdir(ek) and ham else []:
             img = cv2.imdecode(np.fromfile(os.path.join(ek, d), np.uint8), cv2.IMREAD_UNCHANGED)
             if d.endswith(".png") and img is not None and img.ndim == 3 and img.shape[2] == 4:
@@ -143,32 +144,44 @@ class HazirSimgeler:
 
     def oran_bul(self, sahne, dur=lambda: False, uzak=True):
         """Ekrandaki oran; guvenli eslesme yoksa None. uzak=False: yalnizca beklenen olcu civari"""
-        return self._oran_bul(sahne, dur, ORANLAR, False) or \
-            (self._oran_bul(sahne, dur, UZAK, True) if uzak else None)
+        puan = {}
+        return self._oran_bul(sahne, dur, YAKIN, puan) or \
+            (self._oran_bul(sahne, dur, UZAK, puan) if uzak else None)
 
-    def _oran_bul(self, sahne, dur, oranlar, siki):
-        en, H = (0, None), sahne.shape[0]
-        for o in oranlar:
+    def _oran_bul(self, sahne, dur, adimlar, puan):
+        """puan: {k: guven}, denenmis adimlar"""
+        def olcu(k):
+            return 0.50 * ADIM ** k * sahne.shape[0] / 1080
+
+        def bak(k):
+            if k not in puan and not dur():
+                puan[k] = self._guven(self.tara(sahne, olcu(k), 0.76))
+
+        def komsu(k):   # en iyinin iki yani da gorulmeden durma; yoksa yarim uyan bir olcu secilir
+            return [k + d for d in (-1, 1, -2, 2) if min(UZAK) <= k + d <= max(UZAK) and k + d not in puan]
+        for k in adimlar:
+            bak(k)
             if dur():
                 return None
-            o *= H / 1080
-            p = self._guven(self.tara(sahne, o, 0.76))
-            if p > en[0]:
-                en = (p, o)
-            if en[1] and en[0] >= 2.4 and abs(np.log(o / en[1])) > 0.06:
+            en = max(puan, key=puan.get)
+            if puan[en] >= 2.4 and not komsu(en):
                 break
-        if en[1] is None:
+        while puan[en := max(puan, key=puan.get)] > 0 and komsu(en):
+            bak(komsu(en)[0])
+            if dur():
+                return None
+        if not puan[en]:
             return None
         # Ince ayar: yalnizca guclu adaylarla, hizli
-        ad = {b["ad"] for b in self.tara(sahne, en[1], 0.82)}
+        o = olcu(en)
+        ad = {b["ad"] for b in self.tara(sahne, o, 0.82)}
         if ad:
-            en = max((sum(b["ham"] for b in self.tara(sahne, en[1] * k, 0.76, sadece=ad)), en[1] * k)
-                     for k in np.arange(0.94, 1.061, 0.005))
-        en = (en[0], float(en[1]))
-        b = {x["ad"]: x["ham"] for x in self.tara(sahne, en[1], 0.86)}
+            o = float(max((sum(b["ham"] for b in self.tara(sahne, o * k, 0.76, sadece=ad)), o * k)
+                          for k in np.arange(0.94, 1.061, 0.005))[1])
+        b = {x["ad"]: x["ham"] for x in self.tara(sahne, o, 0.86)}
         g = sum(v >= 0.9 for v in b.values())
         # Uzak oranlarda kucuk simgeler rastgele benzeyebilir: daha cok kanit iste
-        return en[1] if (g >= 2 or len(b) >= 4) or (not siki and (g or len(b) >= 2)) else None
+        return o if (g >= 2 or len(b) >= 4) or (en in YAKIN and (g or len(b) >= 2)) else None
 
     @staticmethod
     def _guven(bul):

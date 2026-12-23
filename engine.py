@@ -3,10 +3,10 @@ import os, threading, time, traceback
 import cv2
 import numpy as np
 from PySide6.QtCore import QObject, Signal
-import sistem
-from dil import ce
-from site_eslestirme import ele
-from veri import karar_ver
+import windows_api
+from i18n import ce
+from icon_detector import ele
+from game_data import karar_ver
 
 
 def imza(bul):
@@ -98,7 +98,7 @@ class Motor(QObject):
                 if self.durakla or not self.oto:
                     h = "kapali" if not self.oto else "durakladi"
                     aktif = False
-                elif not sistem.oyun_onde(d["oyun_basligi"]):
+                elif not windows_api.oyun_onde(d["oyun_basligi"]):
                     h, aktif = "oyun_yok", False
                 elif not self.kut.ogrenilen() and not self.hazir.ham:
                     h, aktif = "simge_yok", False
@@ -130,18 +130,18 @@ class Motor(QObject):
 
     def _tani(self, img, alan, oran):
         """Elle taramada hicbir sey bulunmazsa inceleme icin son goruntuyu yerel klasore yazar."""
-        k = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tani")
+        k = os.path.join(os.path.dirname(os.path.abspath(__file__)), "diagnostics")
         os.makedirs(k, exist_ok=True)
-        cv2.imencode(".png", img)[1].tofile(os.path.join(k, "son_tarama.png"))
+        cv2.imencode(".png", img)[1].tofile(os.path.join(k, "last_scan.png"))
         en = []
         for o in {oran, 0.5 * alan[3] / 1080} - {None}:
             b = self.hazir.tara(img[alan[1]:alan[1] + alan[3], alan[0]:alan[0] + alan[2]], o, 0.6, renk=300)
             en.append(f"oran {o:.4f}: " + ", ".join(
                 f"{x['ad']} {x['ham']:.2f}" for x in sorted(b, key=lambda x: -x["ham"])[:12]))
-        with open(os.path.join(k, "tani.txt"), "w", encoding="utf-8") as f:
-            f.write(f"goruntu {img.shape} ortalama {img.mean():.1f}\nalan {alan}\npencere {sistem.on_pencere()}\n"
+        with open(os.path.join(k, "report.txt"), "w", encoding="utf-8") as f:
+            f.write(f"goruntu {img.shape} ortalama {img.mean():.1f}\nalan {alan}\npencere {windows_api.on_pencere()}\n"
                     f"simge {len(self.hazir.ham)}\nkayitli {self.durum_al()['oranlar']}\n" + "\n".join(en))
-        self.sorun.emit(ce("Eşya tanınmadı. Son görüntü program klasöründeki \"tani\" klasörüne kaydedildi."))
+        self.sorun.emit(ce("Eşya tanınmadı. Son görüntü program klasöründeki \"diagnostics\" klasörüne kaydedildi."))
 
     def _hal(self, h):
         if h != self.son_hal:
@@ -170,17 +170,17 @@ class Motor(QObject):
 
     def _envanter_acik(self):
         if self.kut.capalar():
-            m = sistem.monitor()
-            return self.kut.capa_gorunur(lambda *a: sistem.yakala(m, *a), m["height"])
-        return sistem.imlec()[2]
+            m = windows_api.monitor()
+            return self.kut.capa_gorunur(lambda *a: windows_api.yakala(m, *a), m["height"])
+        return windows_api.imlec()[2]
 
     def _tara(self, oto):
         if self.gizlendi:   # arayuz kutulari hemen kaldirmis
             self.gizlendi = False
             self.maske = []
             self._sifirla()
-        m = sistem.monitor()
-        img = sistem.yakala(m)
+        m = windows_api.monitor()
+        img = windows_api.yakala(m)
         # Kendi kutularimizin altini son temiz goruntuyle doldur
         if self.temiz is not None and self.temiz.shape == img.shape:
             for x0, y0, x1, y1 in self.maske:
@@ -205,7 +205,7 @@ class Motor(QObject):
         # Elle ogretilenler oncelikli: ayni yerde hazir simgeyi gecer
         hepsi = [{**b, "puan": b["puan"] + 1} for b in self.kut.tara(img, d["esik"])]
         if self.hazir.ham:
-            ax, ay, aw, ah = sistem.oyun_alani(m)
+            ax, ay, aw, ah = windows_api.oyun_alani(m)
             oyun = img[ay:ay + ah, ax:ax + aw]
             if oyun.std() < 3:
                 if not oto:

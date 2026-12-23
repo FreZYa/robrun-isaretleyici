@@ -1,18 +1,23 @@
-# Once her sey disarida; yalnizca asagidakiler depoya girer
-/*
-!/.gitignore
-!/.gitattributes
-!/README.md
-!/LICENSE
-!/baslat.bat
-!/gereksinimler.txt
-!/robrun_isaretleyici.py
-!/motor.py
-!/site_eslestirme.py
-!/eslestirme.py
-!/simge_adlari.py
-!/sistem.py
-!/veri.py
-!/dil.py
-!/simge.ico
-!/tik.png
+# Virtual environment and caches
+.venv/
+.ortam/
+__pycache__/
+
+# User data and logs
+*.json
+*.log
+*.lock
+*.tmp
+*.broken
+diagnostics/
+learned_icons/
+
+# Game artwork (not ours to distribute)
+icons/
+extra_icons/
+
+# Local files
+*.exe
+CLAUDE.md
+README.tr.txt
+.claude/

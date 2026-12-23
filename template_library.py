@@ -3,7 +3,7 @@ import json, os, uuid
 from concurrent.futures import ThreadPoolExecutor
 import cv2
 import numpy as np
-from veri import CAPA
+from game_data import CAPA
 
 cv2.setNumThreads(1)  # paralelligi asagidaki havuz yonetir
 HAVUZ = ThreadPoolExecutor(min(3, max(1, (os.cpu_count() or 4) // 4)))  # cekirdekler oyuna kalsin
@@ -28,7 +28,7 @@ class Kutuphane:
     def __init__(self, klasor):
         self.klasor = klasor
         os.makedirs(klasor, exist_ok=True)
-        self.dizin = os.path.join(klasor, "dizin.json")
+        self.dizin = os.path.join(klasor, "index.json")
         self.kayitlar = []
         if os.path.exists(self.dizin):
             with open(self.dizin, encoding="utf-8") as f:
@@ -40,7 +40,7 @@ class Kutuphane:
                 self.resimler[k["dosya"]] = resim_oku(yol)
 
     def _kaydet(self):
-        gecici = self.dizin + ".yeni"
+        gecici = self.dizin + ".tmp"
         with open(gecici, "w", encoding="utf-8") as f:
             json.dump(self.kayitlar, f, ensure_ascii=False, indent=1)
         os.replace(gecici, self.dizin)

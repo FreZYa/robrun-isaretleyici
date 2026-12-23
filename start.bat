@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
-title ROB RUN Koleksiyon Isaretleyici - kurulum
-if exist ".ortam\Scripts\python.exe" goto paket
+title ROB RUN Collection Marker - setup
+if exist ".venv\Scripts\python.exe" goto paket
 set "PY="
 py -3 --version >nul 2>&1 && set "PY=py -3"
 if not defined PY python --version >nul 2>&1 && set "PY=python"
@@ -11,15 +11,21 @@ if not defined PY (
   pause
   exit /b 1
 )
-%PY% -m venv .ortam || goto hata
+%PY% -c "import sys; sys.exit(sys.version_info < (3, 10))" || (
+  echo Python 3.10 or later is required. Install the latest version from python.org.
+  echo Python 3.10 veya ustu gerekli. python.org adresinden son surumu kur.
+  pause
+  exit /b 1
+)
+%PY% -m venv .venv || goto hata
 :paket
-if exist ".ortam\surum2.txt" goto ac
+if exist ".venv\installed.txt" goto ac
 echo Downloading required packages (about 150 MB, one time only). Do not close this window...
 echo Gerekli parcalar indiriliyor (yaklasik 150 MB, tek seferlik). Pencereyi kapatma...
-".ortam\Scripts\python.exe" -m pip install --disable-pip-version-check -r gereksinimler.txt || goto hata
-echo tamam> ".ortam\surum2.txt"
+".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -r requirements.txt || goto hata
+echo ok> ".venv\installed.txt"
 :ac
-start "" ".ortam\Scripts\pythonw.exe" robrun_isaretleyici.py
+start "" ".venv\Scripts\pythonw.exe" main.py
 exit /b 0
 :hata
 echo.

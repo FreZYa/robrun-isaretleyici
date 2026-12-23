@@ -83,6 +83,7 @@ EN = {
         "{n} / {top} icons downloaded. Try again from the Icons page. ({hata})",
     # ayarlar
     "Dil": "Language",
+    "Sürüm {no}": "Version {no}",
     "Programın ve kutulardaki yazıların dili.": "Language of the program and of the labels on the boxes.",
     "Oyun penceresi": "Game window",
     "Program oyunu pencere adından tanır. Oyun açıkken hâlâ \"Oyun bekleniyor\" yazıyorsa düğmeye bas ve "
@@ -146,8 +147,8 @@ EN = {
     "Envanteri bir sonraki açışında yeniden ayarlanacak.":
         "It will be recalibrated the next time you open the inventory.",
     "Henüz simge yok. Simgeler sayfasından indir.": "No icons yet. Download them from the Icons page.",
-    "Eşya tanınmadı. Son görüntü program klasöründeki \"tani\" klasörüne kaydedildi.":
-        "No items recognized. The last screenshot was saved to the \"tani\" folder in the program folder.",
+    "Eşya tanınmadı. Son görüntü program klasöründeki \"diagnostics\" klasörüne kaydedildi.":
+        "No items recognized. The last screenshot was saved to the \"diagnostics\" folder in the program folder.",
     "Oyunun görüntüsü alınamıyor (siyah ekran). Çerçevesiz modu dene.":
         "Cannot capture the game (black screen). Try borderless or windowed mode.",
 }

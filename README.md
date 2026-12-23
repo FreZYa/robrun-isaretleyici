@@ -20,10 +20,10 @@ You need Windows and [Python](https://www.python.org/downloads/) 3.10 or later. 
 installing Python.
 
 1. Download the project and extract it to a permanent folder.
-2. Double-click `baslat.bat`. The first run downloads the required packages (about 150 MB).
+2. Double-click `start.bat`. The first run downloads the required packages (about 150 MB).
 3. On first launch, the program downloads the item icons from robrun.info.
 
-Use `baslat.bat` to start the program after that too. It will not reinstall anything.
+Use `start.bat` to start the program after that too. It will not reinstall anything.
 
 ## Usage
 
@@ -42,10 +42,29 @@ calibrates the icon size for your screen once.
 
 If the boxes do not show up in fullscreen, run the game in windowed mode.
 
+## Known limitations
+
+- Windows only. Tested on one PC at 1920x1080, in windowed and fullscreen mode. Other resolutions are calibrated
+  automatically but have not been tested in the game.
+- The "ALC BEER" can may not be recognized as Alcohol, because the game draws it differently from the downloaded icon.
+  Teach it with F9.
+- Quantities are not read. Enter stackable x10 materials by hand.
+
+## Reporting a problem
+
+Open an [issue](https://github.com/FreZYa/robrun-isaretleyici/issues) with the program version (at the bottom of
+Settings), your resolution and what happened. If items are not recognized, press F8 with the inventory open; `report.txt`
+in the `diagnostics` folder helps to find the cause. Look through any file or screenshot before you attach it, since issues
+are public.
+
+## Development
+
+`python -m unittest` runs the tests. They use generated images, so neither the game nor its icons are needed.
+
 ## Privacy
 
 The program never sends your screenshots anywhere. It only goes online to download the icons. If an F8 scan finds
-nothing, the last screenshot is saved to the `tani` folder on your own computer. Check what is in that folder before
+nothing, the last screenshot is saved to the `diagnostics` folder on your own computer. Check what is in that folder before
 sharing it.
 
 ## License

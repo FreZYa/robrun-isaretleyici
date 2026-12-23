@@ -1,0 +1,23 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -r requirements.txt
+      - run: python -m unittest -v
+      - name: Open and close the window
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -c "import main as r; from PySide6.QtWidgets import QApplication; r.Uygulama.indir = lambda *a: None; a = QApplication([]); u = r.Uygulama(); u.show(); a.processEvents(); u.dil_deg('en'); u.dil_deg('tr'); u.close()"

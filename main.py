@@ -10,20 +10,21 @@ from PySide6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QChe
                                QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton, QScrollArea, QSizePolicy,
                                QStackedWidget, QVBoxLayout, QWidget, QComboBox)
-import dil
-import sistem
-from dil import ce
-from eslestirme import Kutuphane, resim_oku
-from motor import Motor
-from simge_adlari import DOSYA, KAYNAK
-from site_eslestirme import HazirSimgeler
-from veri import CAPA, DIGER, ESYALAR, KADEME, OZEL, SETLER, ihtiyac
+import i18n
+import windows_api
+from i18n import ce
+from template_library import Kutuphane, resim_oku
+from engine import Motor
+from icon_names import DOSYA, KAYNAK
+from icon_detector import HazirSimgeler
+from game_data import CAPA, DIGER, ESYALAR, KADEME, OZEL, SETLER, ihtiyac
 
+SURUM = "1.0.0"
 KOK = os.path.dirname(os.path.abspath(__file__))
-DURUM, AYAR = os.path.join(KOK, "durum.json"), os.path.join(KOK, "ayarlar.json")
+DURUM, AYAR = os.path.join(KOK, "state.json"), os.path.join(KOK, "settings.json")
 VARSAYILAN = {"tara_tusu": "F8", "ogret_tusu": "F9", "esik": 0.86, "ekranda_kalma_sn": 8,
               "otomatik": True, "oyun_basligi": "", "olculer": {}, "dil": ""}
-HAZIR = os.path.join(KOK, "hazir_simgeler")
+HAZIR = os.path.join(KOK, "icons")
 GRI = "#A29C90"
 VURGU = "#F2B84B"
 
@@ -81,14 +82,14 @@ def json_oku(yol, bos):
     except FileNotFoundError:
         return dict(bos)
     except (ValueError, TypeError):
-        os.replace(yol, yol + ".bozuk")
+        os.replace(yol, yol + ".broken")
         return dict(bos)
 
 
 def json_yaz(yol, veri):
-    with open(yol + ".yeni", "w", encoding="utf-8") as f:
+    with open(yol + ".tmp", "w", encoding="utf-8") as f:
         json.dump(veri, f, ensure_ascii=False, indent=1)
-    os.replace(yol + ".yeni", yol)
+    os.replace(yol + ".tmp", yol)
 
 
 def pix(img):
@@ -457,16 +458,15 @@ class Uygulama(QWidget):
         self.setAttribute(Qt.WA_StyledBackground)
         self.resize(1040, 800)
         self.setMinimumSize(780, 560)
-        ilk = not os.path.exists(AYAR)
         self.ayar = json_oku(AYAR, VARSAYILAN)
-        if self.ayar["dil"] not in dil.DILLER:
-            # Eski surumler yalnizca Turkceydi; yeni kurulumda Windows'un diline uy
-            tr = not ilk or (QLocale.system().uiLanguages() or [""])[0].startswith("tr")
+        if self.ayar["dil"] not in i18n.DILLER:
+            # Ilk acilista Windows'un diline uy
+            tr = (QLocale.system().uiLanguages() or [""])[0].startswith("tr")
             self.ayar["dil"] = "tr" if tr else "en"
-        dil.sec(self.ayar["dil"])
+        i18n.sec(self.ayar["dil"])
         d = json_oku(DURUM, {"acik": list(SETLER), "depo": {}})
         self.acik, self.depo = {k for k in d["acik"] if k in SETLER}, d["depo"]
-        self.kut = Kutuphane(os.path.join(KOK, "simgeler"))
+        self.kut = Kutuphane(os.path.join(KOK, "learned_icons"))
         self.hazir = HazirSimgeler()
         self.hazir.yukle(HAZIR, DOSYA)
         self.indiriyor = False
@@ -492,7 +492,7 @@ class Uygulama(QWidget):
         self.kopru.tus.connect(lambda i: self.f8() if i == 0 else self.ogret())
         self.kopru.tus_hata.connect(lambda t: self.bildir(
             ce("{tus} tuşunu başka bir program kullanıyor. Ayarlar'dan değiştir.", tus=t)))
-        sistem.tuslari_dinle([self.ayar["tara_tusu"], self.ayar["ogret_tusu"]],
+        windows_api.tuslari_dinle([self.ayar["tara_tusu"], self.ayar["ogret_tusu"]],
                              self.kopru.tus.emit, self.kopru.tus_hata.emit)
         self.kopru.indi.connect(self.indi)
         self.motor.ip.start()
@@ -521,15 +521,15 @@ class Uygulama(QWidget):
                 yol = os.path.join(HAZIR, kod + ".webp")
                 if bastan or not os.path.exists(yol):
                     try:
-                        i = urllib.request.Request(KAYNAK.format(kod), headers={"User-Agent": "RobRunIsaretleyici/3"})
+                        i = urllib.request.Request(KAYNAK.format(kod), headers={"User-Agent": f"RobRunIsaretleyici/{SURUM}"})
                         with urllib.request.urlopen(i, timeout=15) as y:
                             v = y.read(2_000_000)
                         img = cv2.imdecode(np.frombuffer(v, np.uint8), cv2.IMREAD_UNCHANGED)
                         if img is None or img.ndim != 3 or img.shape[2] != 4:
                             raise ValueError("beklenmeyen resim")
-                        with open(yol + ".yeni", "wb") as f:
+                        with open(yol + ".tmp", "wb") as f:
                             f.write(v)
-                        os.replace(yol + ".yeni", yol)
+                        os.replace(yol + ".tmp", yol)
                         ust_uste = 0
                     except Exception as e:
                         hata, ust_uste = str(e), ust_uste + 1
@@ -574,7 +574,7 @@ class Uygulama(QWidget):
     def dil_deg(self, kod):
         if kod == self.ayar["dil"] or self.ogretici:
             return
-        dil.sec(kod)
+        i18n.sec(kod)
         self.ayar_yaz("dil", kod)
         self.gizle_z.stop()
         self.kaplama.hide()
@@ -742,11 +742,11 @@ class Uygulama(QWidget):
             l.addLayout(h)
             l.addSpacing(18)
         self.dil_k = QComboBox()
-        for kod, ad in dil.DILLER.items():
+        for kod, ad in i18n.DILLER.items():
             self.dil_k.addItem(ad, kod)
         self.dil_k.setCurrentIndex(self.dil_k.findData(self.ayar["dil"]))
         # Sayfa yeniden kuruldugu icin secim kutusunun isi bitsin
-        self.dil_k.activated.connect(lambda i: QTimer.singleShot(0, lambda: self.dil_deg(list(dil.DILLER)[i])))
+        self.dil_k.activated.connect(lambda i: QTimer.singleShot(0, lambda: self.dil_deg(list(i18n.DILLER)[i])))
         bolum(ce("Dil") if self.ayar["dil"] == "en" else "Dil / Language", ce("Programın ve kutulardaki yazıların dili."), self.dil_k)
         self.oyun_l = QLabel()
         self.oyun_d = dugme(ce("Oyunu tanıt"), self.oyun_tanit)
@@ -778,6 +778,7 @@ class Uygulama(QWidget):
                                          self.bildir(ce("Yeni tuş, programı kapatıp açınca geçerli olur."))))
             ks += [QLabel(ad), c]
         bolum(ce("Kısayol tuşları"), ce("Otomatik kapalıyken de tara tuşu çalışır. Oyunda kullandığın bir tuşu seçme."), *ks)
+        l.addWidget(yazi("alt", ce("Sürüm {no}", no=SURUM)))
         l.addStretch()
         return self.kaydir(w)
 
@@ -905,7 +906,7 @@ class Uygulama(QWidget):
         """Envanter kapaninca suren taramayi beklemeden kutulari kaldirir."""
         if not self.kaplama.isVisible() or self.gizle_z.isActive():
             return self.gozcu.stop()
-        if not sistem.oyun_onde(self.ayar["oyun_basligi"]) or not self.motor._envanter_acik():
+        if not windows_api.oyun_onde(self.ayar["oyun_basligi"]) or not self.motor._envanter_acik():
             self.gozcu.stop()
             self.kaplama.hide()
             self.motor.gizlendi = True
@@ -933,8 +934,8 @@ class Uygulama(QWidget):
         QTimer.singleShot(150, self.ogret_yakala)
 
     def ogret_yakala(self):
-        m = sistem.monitor()
-        self.ogret_ac(sistem.yakala(m), ekran_bul(m["left"], m["top"]))
+        m = windows_api.monitor()
+        self.ogret_ac(windows_api.yakala(m), ekran_bul(m["left"], m["top"]))
 
     def ogret_dosya(self):
         yol, _ = QFileDialog.getOpenFileName(self, ce("Ekran görüntüsü seç"), "", ce("Görüntü") + " (*.png *.jpg *.jpeg *.bmp)")
@@ -978,7 +979,7 @@ class Uygulama(QWidget):
             self.oyun_d.setEnabled(False)
             self.oyun_l.setText(ce("Şimdi oyuna geç… {n}", n=kalan))
             return QTimer.singleShot(1000, lambda: self.oyun_tanit(kalan - 1))
-        t, biz = sistem.on_pencere()
+        t, biz = windows_api.on_pencere()
         self.oyun_d.setEnabled(True)
         if t.strip() and not biz:
             self.ayar_yaz("oyun_basligi", t)
@@ -996,27 +997,27 @@ class Uygulama(QWidget):
 
 def beklenmedik(tur, e, iz):
     m = "".join(traceback.format_exception(tur, e, iz))
-    with open(os.path.join(KOK, "hata.log"), "a", encoding="utf-8") as f:
+    with open(os.path.join(KOK, "error.log"), "a", encoding="utf-8") as f:
         f.write(time.strftime("%Y-%m-%d %H:%M:%S\n") + m + "\n")
 
 
 def main():
     if sys.stdout is None:   # pythonw: konsol yok
-        sys.stdout = sys.stderr = open(os.path.join(KOK, "hata.log"), "a", encoding="utf-8", buffering=1)
+        sys.stdout = sys.stderr = open(os.path.join(KOK, "error.log"), "a", encoding="utf-8", buffering=1)
     sys.excepthook = beklenmedik
-    if sistem.WIN:
+    if windows_api.WIN:
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("RobRun.Isaretleyici")
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
-    app.setStyleSheet(STIL.replace("TIK", os.path.join(KOK, "tik.png").replace("\\", "/")))
-    app.setWindowIcon(QIcon(os.path.join(KOK, "simge.ico")))
+    app.setStyleSheet(STIL.replace("TIK", os.path.join(KOK, "assets", "check.png").replace("\\", "/")))
+    app.setWindowIcon(QIcon(os.path.join(KOK, "assets", "icon.ico")))
     app.setQuitOnLastWindowClosed(False)
-    kilit = QLockFile(os.path.join(KOK, "calisiyor.lock"))
+    kilit = QLockFile(os.path.join(KOK, "app.lock"))
     if not kilit.tryLock(100):
         QMessageBox.information(None, "ROB RUN", "Program zaten açık. / The program is already running.")
         return
-    sistem.oncelik_dusur()
+    windows_api.oncelik_dusur()
     u = Uygulama()
     u.show()
     app.exec()
