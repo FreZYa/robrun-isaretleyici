@@ -1,0 +1,4 @@
+numpy
+opencv-python-headless
+mss
+PySide6_Essentials>=6.10
